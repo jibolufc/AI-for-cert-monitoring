@@ -173,3 +173,15 @@ retain source approval outside the repository.
 5. D5 policy consolidation and D6 standards governance remain open and are not
    counted as remediated.
 
+## 11. Proposed hardening verification work
+
+The [PRD Section 15.2](01-product-requirements-document.md#152-planned-work-and-objective-acceptance-evidence)
+defines proposed EH-01–EH-13 acceptance criteria, linked in
+[the traceability matrix](04-requirements-traceability-matrix.md#6-proposed-hardening-work-traceability-2026-12-20).
+Use existing Python 3.11–3.13 and Rust locked CI as the starting point; record
+actual check runs, policy/lock/toolchain versions, artifact hashes, SBOM scope,
+scan dispositions and positive/negative test results for the exact commit.
+For every test distinguish simulated/generated evidence from authorised
+production and independent verification. Do not treat this planning addendum as
+execution evidence. Synthetic-staging readiness cannot pass real Gate G3;
+follow the existing eight-control checklist and separate accountable decision.

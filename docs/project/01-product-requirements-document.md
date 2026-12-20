@@ -6,8 +6,8 @@
 |---|---|
 | Product | AI-assisted Cryptographic Control Plane |
 | Product version | 0.9.1 reference implementation |
-| Document status | Baseline for review |
-| Date | 2026-10-11 |
+| Document status | Baseline for review; proposed hardening addendum in Section 15 |
+| Date | 2026-10-11 (original baseline); 2026-12-20 (proposed addendum) |
 | Product owner | To be assigned |
 | Technical owner | Repository owner |
 | Implementation status | Milestones 1-6 implemented locally; Milestones 7-9 safe reference foundations; reproducible external-review findings D1-D4 remediated; external gates and D5-D6 open |
@@ -273,3 +273,98 @@ denominator, data quality, operating model, and acceptable error rates.
 7. Deployment model and service-level objectives.
 8. Whether execution will remain external or use an isolated adapter.
 
+## 15. Engineering hardening and assurance-integrity assessment (proposed)
+
+**Review date:** 2026-12-20  
+**Reviewed repository baseline:** `1f6f8e651f1fae9081153ea397fc1bd89cc8cb64`  
+**Product baseline:** 0.9.1 (unchanged). Next proposed release: 0.9.2.  
+**Status:** Planning only; subject to product-owner review. No implementation,
+release, deployment, or gate approval is represented by this addendum.
+
+### 15.1 Assessment and disposition
+
+The existing architecture is a strong foundation for an evidence-driven
+cryptographic assurance and governance control plane, not just certificate
+monitoring. Documented trust boundaries, deterministic policy, evidence maturity,
+schema validation, and negative-test coverage should be preserved. The principal
+next challenge is demonstrating repeatable, auditable delivery and operational
+assurance. This is a documentation/configuration review, not a fresh code audit,
+penetration test, complete configuration inventory, independent review, or
+measurement of test coverage. Tests were not rerun for this addendum.
+
+| Review topic | Verified baseline or limitation | Treatment |
+|---|---|---|
+| CI/CD | [CI workflow](../../.github/workflows/ci.yml) already runs Python 3.11–3.13 tests and CLI smoke checks, Rust formatting/Clippy, locked Rust tests/build, and the key-exchange adapter smoke test. Workflow run status and protected-branch enforcement were not verified. | Extend and prove CI; do not recreate it. EH-01 |
+| Dependency versions | [Package metadata](../../pyproject.toml) pins cryptography 50.0.2 and jsonschema 4.26.0. Exact direct pins alone are not a transitive lock or patch-update process. | Preserve reproducibility; introduce reviewed updates and validated locks. EH-02 |
+| Code quality | Rust checks are present in CI; no Python lint/type-check settings appear in the reviewed package metadata or CI workflow. | Verify other configs, then define scoped Python checks. EH-04 |
+| Security scanning | The reviewed CI workflow has no explicit vulnerability, secret, or static-security scan. The conventional Dependabot config path was not found; other mechanisms have not been exhaustively checked. | Baseline existing coverage and add missing controls. EH-03 |
+| Evidence integrity | Signed offline manifests, provenance and anti-inflation checks are documented reference controls; a signature is not evidence of source authority. | Extend verification and release provenance without duplicating reference controls. EH-05, EH-06 |
+| Error handling and adverse inputs | Reference tests document fail-closed behaviour. Full code paths and resource limits have not been audited in this review. | Expand bounded adversarial and regression scenarios. EH-08 |
+| Observability | JSONL is the documented development evidence sink, not proof of service health. | Separate assurance evidence, telemetry and security audit; preserve JSONL compatibility. EH-10 |
+| Documentation | PRD, HLD, LLD, V&V, threat model and roadmap already exist. | Close specific operational, CLI, contributor and release-evidence documentation gaps. EH-11 |
+| External findings | The findings register records D1–D4 as locally remediated, D5 (policy consolidation) and D6 (standards governance) as open. | Reproduce D1–D4 and retain D5/D6 as open until evidence is accepted. EH-07, EH-12 |
+| Pilot and independent validation | Existing G3 readiness is synthetic-only and non-authorising. No real-pilot authority or independent operational validation is established by this review. | Produce evidence gap report, not a G3 approval. EH-13 |
+
+The repository's current evidence taxonomy and existing FR/NFR identifiers remain
+authoritative. The EH identifiers below are **proposed planned engineering and
+assurance deliverables**, supplemental to Sections 9–12. They must be
+reconciled against the actual repository before implementation; existing controls
+are to be reused and gaps closed rather than duplicated. P1 = prerequisite or
+high assurance risk; P2 = supporting maturity work. Owners are roles to be
+assigned, not assertions of staffing.
+
+### 15.2 Planned work and objective acceptance evidence
+
+| ID / priority | Deliverable and accountable role | Acceptance evidence / related requirements |
+|---|---|---|
+| EH-01 / P1 | Engineering: harden the existing CI release gate. Preserve supported Python and Rust regressions; use least-privilege jobs, pinned actions, no production secrets, and enforce reviewed checks before merge/release. | Clean runs across Python 3.11–3.13 plus Rust locked build/lint/loopback smoke; artifact records with commit, environment, counts and failures; deliberate failed check blocks merge/release; branch rules verified. NFR-008; G3-C07 |
+| EH-02 / P1 | Engineering/security: controlled dependency lifecycle. Use compatible declared ranges only if justified; reproducible, platform-appropriate pinned and hash-verified Python resolution including transitive/build dependencies for validated builds, and preserve Rust lock discipline. Automate reviewed patch proposals; never silently float validated releases. | Clean rebuild using documented lock/provenance; dependency update PR exercises regression/security checks; tampered or unexpected dependency rejected; documented emergency patch and rollback process. NFR-002, NFR-008 |
+| EH-03 / P1 | Engineering/security: dependency, secret and static security scanning including Python/Rust and build dependencies, plus IaC/container scanning if relevant. Establish Dependabot or equivalent reviewed updates; no unresolved critical/high applicable findings without documented accountable, time-bound disposition. | Scan reports tied to commit and scope; test fixture demonstrates blocking finding; triage owner, remediation/exception expiry and recheck recorded; no raw secrets in outputs. NFR-001, NFR-003, NFR-008 |
+| EH-04 / P2 | Engineering: establish a Python lint/format/type-check baseline (e.g. Ruff and mypy, avoiding redundant formatters), alongside existing Rust checks. | Documented configuration and clean scoped checks; intentional violations fail CI; existing debt explicitly tracked rather than broadly suppressed. NFR-008 |
+| EH-05 / P1 | Engineering/security: release SBOM and build/artifact provenance. Produce machine-readable software-component SBOM distinct from cryptographic inventory/CBOM; bind artifact digests to exact source, toolchain, dependency lock, tests, schemas and reviewed release. Sign release manifest/artifacts with an approved release identity and verification method before pilot distribution. | SBOM inventory covers shipped/transitive components with documented scope; independent local verification procedure succeeds for authentic artifacts and rejects altered artifacts or untrusted signatures; signing authority and rollback documented. NFR-002, NFR-008; G3-C07 |
+| EH-06 / P1 | Security/cryptography: strengthen evidence integrity, trusted signer/source separation, replay and provenance verification; preserve original evidence level and conflict lineage. Extend existing signed-bundle controls, not a replacement format without justification. | Negative tests for altered payload/manifests, replay/conflicting source, revoked or untrusted signer where applicable, cross-tenant data and attempted evidence inflation; hash/signature success never upgrades evidence or grants collection authority. FR-002, FR-003, FR-006, NFR-001–003, NFR-005 |
+| EH-07 / P1 | Cryptography/policy owner: resolve D5 via a unified, deterministic versioned policy model, with approvable effective dates, identity/digest, historical reproduction, rollback, and function/protocol-specific crypto-agility regression. | Equivalent inventory and planner inputs produce consistent policy outcomes; policy-version changes are explicit, auditable and reproducible; unknowns and hybrid candidates stay unverified without evidence; historical decision replay and rollback tests; D5 closure accepted. FR-012–015, FR-020, FR-025, FR-030–031, NFR-002, NFR-007 |
+| EH-08 / P1 | Security/engineering: extend threat-driven adversarial testing (malformed/oversized inputs, resource bounds, invalid contracts, tamper/replay, stale decisions, tenant/scope violations, unauthorised mutations, dependency and PQC fallback edge cases). | Each identified high-risk trust boundary linked to a negative test with expected refusal and no unauthorised side effect; errors observable without sensitive leakage; D1–D4 regression evidence reproduced and residual gaps documented. NFR-001, NFR-005, NFR-008; FR-003, FR-013, FR-024, FR-032 |
+| EH-09 / P1 | AI/security authority: maintain deterministic decision and no-execution control. Keep model support out of validated decision path; if a model is introduced later, require evidence-cited structured advice, explicit abstention, schema validation, prompt/evidence injection, hallucination and omission evaluations. | Current deterministic baseline tested for unchanged decisions and absent model execution privileges; future model must pass approved groundedness/refusal and injection evaluation before enabling, cannot alter evidence, priority, severity or approvals, and has no CA/KMS/HSM/deployment credentials. LLM review is advisory, not independent verification. FR-030–032, NFR-005, NFR-007 |
+| EH-10 / P1 | Platform/security: operational telemetry and data protection. Keep machine-readable assurance evidence, redacted structured operational logs/metrics and distinct audit records. Define error rates, processing latency, health, recovery and capacity bounds appropriate to an isolated synthetic staging run. | Synthetic success/failure events distinguish all three streams; log redaction/retention and absence of secret or unauthorised asset data tested; correlation and error metrics demonstrated; benchmark and restore evidence record environment and limits, not production SLOs. NFR-002–004, NFR-009; G3-C06, G3-C08 |
+| EH-11 / P2 | Product/engineering: close documentation gaps. Maintain architecture diagrams/trust boundaries, CLI flags/exit codes/schema contracts and examples, controlled build/release/rollback and synthetic deployment guide, contributor workflow, and pilot limitations. | Reviewer follows clean install/demo and obtains expected results with no unauthorised data or actions; links and CLI examples checked; HLD/LLD, ADR, threat model, V&V and traceability updated when materially changed. NFR-006, NFR-008, NFR-010 |
+| EH-12 / P1 | Cryptography/governance: resolve D6 with an owned standards/supplier register; track status (draft/final), applicability, source link, date reviewed, change impact, and policy mapping. Establish quarterly and event-triggered review. | Approved register and named owner, dated standards review and example policy/change-control impact record; D6 closure explicitly accepted; no unsupported compliance or mandatory-deadline claim. FR-020, FR-030–031, NFR-002 |
+| EH-13 / P1 | Product/security/data owner: prepare bounded pilot-readiness and release evidence pack. Exercise the eight existing synthetic staging controls; identify D5/D6, security, privacy, data quality, access, SLO/recovery and independent-validation gaps; review proposal-only enterprise-integration interfaces without connecting systems. | Signed/hashed commit-specific evidence index, synthetic test results, risk register with accountable owners/disposition, controls G3-C01–C08 individually evidenced, stop test, and explicit independent review status; real-pilot checklist remains open until its required real evidence and authority exist. NFR-003–005, NFR-008–009; G3/G4 |
+
+### 15.3 Proposed delivery sequence and exit decisions
+
+These are planning labels; no package tag/version is changed by this document.
+Release approval remains separate from implementation and independent review.
+
+| Proposed release | Work and exit criteria |
+|---|---|
+| 0.9.2 Engineering hardening | EH-01–04 plus EH-05 SBOM/release manifest foundation; establish verified baseline, review security findings, and archive reproducible CI and lock evidence. |
+| 0.9.3 Assurance integrity | Complete EH-05–07 and EH-12; demonstrate release signing/provenance, evidence trust, policy consistency/versioning and standards ownership. |
+| 0.9.4 Adversarial validation | EH-08–09; reproduce prior findings and expand threat-driven test evidence, including AI boundaries and crypto-agility; unresolved risks recorded. |
+| 0.9.5 Synthetic pilot readiness | EH-10–11, EH-13; synthetic environment controls, observability, operational docs, residual-risk and independent-validation gaps reviewed. No real data by default. |
+| 1.0 release candidate | All mandatory planned reference-release work either verified or formally dispositioned without weakening invariants; evidence pack, traceability, release integrity, regression results and accountable human approval required. |
+| 1.0 controlled reference release | Explicit release scope and owner approval. A reference version number never implies G3, G4 or G5 closure; a real pilot or production service requires its separate external gate. |
+
+### 15.4 Non-negotiable G3 boundary
+
+Gate G3 means permission for **bounded real-data pilot**, not general engineering
+readiness. The existing [G3 plan](10-g3-pilot-readiness-plan.md) and
+[governance roadmap](07-delivery-roadmap-and-governance.md) govern that decision.
+Engineering hardening and synthetic validation may continue without real
+enterprise data or an independent reviewer, but this does not substitute for
+written authorisation, a named authenticated read-only source, scope and asset
+denominator, approved security/privacy reviews, tested stop conditions,
+independent validation and a separate accountable decision.
+
+Synthetic readiness may be recorded only against actual evidence for the eight
+controls. Every synthetic assessment must retain `g3_gate_passed: false` and
+`collection_execution_authority: none`. Do not inflate `simulated` or
+`generated` evidence, claim independent validation from an LLM council or
+self-review, or introduce production execution authority. G4/G5 remain
+separately gated.
+
+For completion, update the [traceability matrix](04-requirements-traceability-matrix.md),
+[verification plan](05-verification-and-validation-plan.md),
+[security/risk plan](06-security-risk-and-assurance-plan.md), ADRs and threat
+model where applicable. Each implementation PR must report requirement IDs,
+scope, code/tests, immutable evidence references, known gaps and human review.
