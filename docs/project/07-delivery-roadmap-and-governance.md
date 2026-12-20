@@ -168,3 +168,24 @@ authority. Real G3 remains open pending a named real source, written authority,
 approved privacy/security review, independently validated artifacts, and an
 accountable external decision.
 
+## 11. Proposed 0.9.2–1.0 hardening release plan (2026-12-20)
+
+The [PRD Section 15](01-product-requirements-document.md#15-engineering-hardening-and-assurance-integrity-assessment-proposed)
+records the technical assessment, priorities and objective acceptance evidence.
+This sequence refines Sections 5 and 8; it does not supersede the milestone or
+gate definitions. All items below are planned, not release or gate approvals.
+
+| Release | Planned work | Required exit evidence |
+|---|---|---|
+| 0.9.2 | EH-01–04, EH-05 foundation: extend existing Python/Rust CI, controlled dependencies, security/quality checks, software SBOM and release manifest | Reviewed baseline and changes, reproducible lock/CI runs, scan triage, SBOM and manifest |
+| 0.9.3 | Complete EH-05–07, EH-12: signed provenance, evidence integrity, policy consolidation (D5), standards governance (D6) | Artifact/evidence verification, versioned policy regression and governance records |
+| 0.9.4 | EH-08–09: adversarial and cryptographic-agility regression, deterministic AI decision boundary | Negative-test evidence and reviewed residual risks |
+| 0.9.5 | EH-10–11, EH-13: telemetry, privacy, synthetic staging, deployment and reviewer docs | Eight control-specific synthetic evidence references, runbook and gap assessment |
+| 1.0 RC | Formal reference-release candidate review | Complete traceability, reproducibility, integrity checks, documented risks, human approval |
+| 1.0 | Controlled reference release only within approved scope | Approved release record; external G3–G5 decisions remain separate |
+
+Engineering work follows reviewed pull requests and the existing change-control
+rules. Scope any future live adapter, deployment, execution capability or
+external data independently. When a real source or independent validation is
+unavailable, keep G3 open and continue only authorised synthetic preparation.
+A review by AI or the same developer is not independent verification.
