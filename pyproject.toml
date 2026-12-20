@@ -8,7 +8,7 @@ version = "0.9.1"
 description = "Evidence-backed cryptographic discovery and PQC migration control-plane reference implementation"
 requires-python = ">=3.11"
 dependencies = [
-  "cryptography==50.0.2",
+  "cryptography==51.0.1",
   "jsonschema[format-nongpl]==4.26.0",
 ]
 
