@@ -91,3 +91,30 @@ without updating:
 4. automated or manual verification evidence;
 5. the known limitation or risk entry where applicable.
 
+## 6. Proposed hardening work traceability (2026-12-20)
+
+All EH items are **planned** as supplemental delivery requirements. Current
+reference controls are identified below to prevent duplicate implementation;
+no row claims a new test run or closure. Acceptance evidence is specified in
+[PRD Section 15.2](01-product-requirements-document.md#152-planned-work-and-objective-acceptance-evidence).
+
+| ID | Existing requirements / evidence to extend | Required verification artifact | Status |
+|---|---|---|---|
+| EH-01 | NFR-008; existing CI workflow, Python matrix, Rust loopback smoke; G3-C07 | Required-check settings and CI run evidence, failure test | Planned |
+| EH-02 | NFR-002, NFR-008; package metadata and Rust locked CI | Reproduction manifest, reviewed update, lock integrity test | Planned |
+| EH-03 | NFR-001, NFR-003, NFR-008; existing CI | Dependency/secret/static scan reports and triage/recheck | Planned |
+| EH-04 | NFR-008; Rust CI quality checks | Scoped Python lint, format and type check results | Planned |
+| EH-05 | NFR-002, NFR-008; roadmap delivery controls, G3-C07 | Software SBOM, signed provenance and negative artifact verification | Planned |
+| EH-06 | FR-002/003/006, NFR-001/002/003/005; offline signed bundles | Tamper, replay, trust, isolation and evidence-inflation test reports | Planned |
+| EH-07 | D5; FR-012–015/020/025/030/031, NFR-002/007 | Policy equivalence, version/replay/rollback and crypto-agility evidence | Planned; D5 open |
+| EH-08 | D1–D4; FR-003/013/024/032, NFR-001/005/008; threat model | Commit-specific prior regression and trust-boundary negative-test results | Planned |
+| EH-09 | FR-030–032, NFR-005/007; deterministic explanation adapter | Decision-integrity tests; model evaluation only if later enabled | Planned |
+| EH-10 | NFR-002–004/009; JSONL sink, G3-C06/C08 | Synthetic log segregation, redaction, metrics, benchmark and restore evidence | Planned |
+| EH-11 | NFR-006/008/010; HLD, LLD, CLI and demo guide | Reproduced build/demo, checked docs and updated design references | Planned |
+| EH-12 | D6; FR-020/030/031, NFR-002 | Owned standards register and recorded policy review | Planned; D6 open |
+| EH-13 | NFR-003–005/008/009; G3 plan, eight staging controls | Synthetic evidence index, stop test, risk and external-decision gap report | Planned; real G3 open |
+
+At implementation, apply Section 5 and record the concrete design/ADR, code,
+contract compatibility, executable test identifiers, immutable run references
+and residual risk for each row. Do not mark a control implemented or verified
+on the basis of this planning matrix.
