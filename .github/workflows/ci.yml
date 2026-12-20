@@ -7,9 +7,15 @@ on:
 permissions:
   contents: read
 
+# Explicit bash opts retain non-zero failures through tee.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -24,27 +30,66 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+      - name: Create isolated Python environment
+        run: |
+          python -m venv "${RUNNER_TEMP}/ccp-venv"
+          printf '%s\n' "${RUNNER_TEMP}/ccp-venv/bin" >> "$GITHUB_PATH"
+      - name: Record CI baseline
+        run: |
+          evidence="${RUNNER_TEMP}/ccp-ci-evidence"
+          mkdir -p "$evidence"
+          {
+            printf 'checkout_sha=%s\n' "$(git rev-parse HEAD)"
+            printf 'run_id=%s\nrun_attempt=%s\njob=%s\nref=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "$GITHUB_REF"
+            printf 'started_utc=%s\n' "$(date -u +%FT%TZ)"
+            python --version
+            python -m pip --version
+            uname -sm
+          } > "$evidence/run.txt"
+          sha256sum pyproject.toml kex-probe/Cargo.lock > "$evidence/build-inputs.txt"
       - name: Install package
-        run: python -m pip install --disable-pip-version-check -e .
+        run: |
+          python -m pip install --disable-pip-version-check -e .
+          python -m pip list --format=json > "${RUNNER_TEMP}/ccp-ci-evidence/python-packages.json"
+          python -m pip check 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/pip-check.log"
       - name: Run tests
         env:
           PYTHONDONTWRITEBYTECODE: "1"
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -v 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/unit-tests.log"
       - name: Exercise decoded CT fixture CLI
         run: |
           python -m crypto_control_plane.ct_cli \
             --fixture-dir examples/ct/pages \
             --policy examples/policy.json \
             --state "${RUNNER_TEMP}/ct-state.sqlite" \
-            --output "${RUNNER_TEMP}/alerts.jsonl"
+            --output "${RUNNER_TEMP}/alerts.jsonl" 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/ct-smoke.log"
       - name: Exercise PQC inventory CLI
         run: |
           python -m crypto_control_plane.inventory_cli \
             --event examples/events/known-domain-issued.json \
-            --output "${RUNNER_TEMP}/pqc-inventory-assessment.json"
+            --output "${RUNNER_TEMP}/pqc-inventory-assessment.json" 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/inventory-smoke.log"
+      - name: Finalise CI evidence
+        if: ${{ always() && !cancelled() }}
+        env:
+          CHECK_STATUS: ${{ job.status }}
+        run: |
+          cd "${RUNNER_TEMP}/ccp-ci-evidence"
+          printf 'check_status=%s\nfinished_utc=%s\n' "$CHECK_STATUS" "$(date -u +%FT%TZ)" >> run.txt
+          # Hash only this job's explicit evidence files, not the checkout or environment.
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Archive CI evidence
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ccp-ci-python-${{ matrix.python-version }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ccp-ci-evidence/
+          if-no-files-found: error
+          retention-days: 30
 
   kex-probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -55,20 +100,60 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+      - name: Create isolated Python environment
+        run: |
+          python -m venv "${RUNNER_TEMP}/ccp-venv"
+          printf '%s\n' "${RUNNER_TEMP}/ccp-venv/bin" >> "$GITHUB_PATH"
+      - name: Record CI baseline
+        run: |
+          evidence="${RUNNER_TEMP}/ccp-ci-evidence"
+          mkdir -p "$evidence"
+          {
+            printf 'checkout_sha=%s\n' "$(git rev-parse HEAD)"
+            printf 'run_id=%s\nrun_attempt=%s\njob=%s\nref=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "$GITHUB_REF"
+            printf 'started_utc=%s\n' "$(date -u +%FT%TZ)"
+            python --version
+            python -m pip --version
+            uname -sm
+          } > "$evidence/run.txt"
+          sha256sum pyproject.toml kex-probe/Cargo.lock > "$evidence/build-inputs.txt"
       - name: Show Rust toolchain
-        run: rustc --version && cargo --version
+        run: |
+          rustc --version | tee "${RUNNER_TEMP}/ccp-ci-evidence/rust-toolchain.txt"
+          cargo --version | tee -a "${RUNNER_TEMP}/ccp-ci-evidence/rust-toolchain.txt"
       - name: Lint kex-probe
         working-directory: kex-probe
         run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
+          cargo fmt --check 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/rust-format.log"
+          cargo clippy --locked --all-targets -- -D warnings 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/rust-clippy.log"
       - name: Test kex-probe against its loopback lab server
         working-directory: kex-probe
-        run: cargo test --locked
+        run: cargo test --locked 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/rust-tests.log"
       - name: Build kex-probe
         working-directory: kex-probe
-        run: cargo build --locked --release
+        run: cargo build --locked --release 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/rust-build.log"
       - name: Install package
-        run: python -m pip install --disable-pip-version-check -e .
+        run: |
+          python -m pip install --disable-pip-version-check -e .
+          python -m pip list --format=json > "${RUNNER_TEMP}/ccp-ci-evidence/python-packages.json"
+          python -m pip check 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/pip-check.log"
       - name: End-to-end key-exchange evidence through the Python adapter
-        run: python tools/kex_probe_smoke.py kex-probe/target/release/kex-probe
+        run: python tools/kex_probe_smoke.py kex-probe/target/release/kex-probe 2>&1 | tee "${RUNNER_TEMP}/ccp-ci-evidence/kex-smoke.log"
+      - name: Finalise CI evidence
+        if: ${{ always() && !cancelled() }}
+        env:
+          CHECK_STATUS: ${{ job.status }}
+        run: |
+          cd "${RUNNER_TEMP}/ccp-ci-evidence"
+          printf 'check_status=%s\nfinished_utc=%s\n' "$CHECK_STATUS" "$(date -u +%FT%TZ)" >> run.txt
+          # Hash only this job's explicit evidence files, not the checkout or environment.
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Archive CI evidence
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ccp-ci-rust-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ccp-ci-evidence/
+          if-no-files-found: error
+          retention-days: 30
